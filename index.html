@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="description" content="生と死のピクセルが織りなすセル・オートマトン『コンウェイのライフゲーム』をブラウザ上で自由に描いて実験できるWebアプリ。" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ライフゲーム" />
+  <title>PIXEL LIFE | コンウェイのライフゲーム Webシミュレーター</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body data-theme="classic">
+  <div class="app-layout">
+    <!-- ヘッダー -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <span></span><span class="on"></span><span></span>
+          <span></span><span></span><span class="on"></span>
+          <span class="on"></span><span class="on"></span><span class="on"></span>
+        </div>
+        <div class="brand-text">
+          <h1>PIXEL LIFE <span class="brand-sub">ライフゲーム</span></h1>
+          <p>生と死のピクセルが描くセル・オートマトン実験室</p>
+        </div>
+      </div>
+
+      <div class="hud-stats" aria-label="シミュレーション統計">
+        <div class="stat-box">
+          <span class="stat-label">世代 GEN</span>
+          <strong id="statGen" class="stat-val">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">生セル ALIVE</span>
+          <strong id="statPop" class="stat-val">0</strong>
+        </div>
+        <div class="stat-box hide-sm">
+          <span class="stat-label">誕生 / 死滅</span>
+          <strong id="statDelta" class="stat-val">+0 / -0</strong>
+        </div>
+        <div class="stat-box hide-md">
+          <span class="stat-label">法則 RULE</span>
+          <strong id="statRule" class="stat-val">B3/S23</strong>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="audioBtn" type="button" class="top-btn" title="8bitピクセル効果音 ON/OFF">
+          🔇 <span class="btn-label">音 OFF</span>
+        </button>
+        <button id="helpBtn" type="button" class="top-btn" title="ライフゲームのルールと操作一覧">
+          ❓ <span class="btn-label">ルール</span>
+        </button>
+        <a
+          href="https://amazingisaya-lifestudy.pages.dev/apps/"
+          class="top-btn top-link"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="AmazingIsaya LIFESTUDY の自作アプリ一覧へ"
+        >
+          ↗ <span class="btn-label">HPへ</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- メイン領域 -->
+    <main class="workspace">
+      <!-- ピクセルキャンバス領域 -->
+      <section class="stage-wrap" aria-label="ライフゲーム盤面">
+        <div id="canvasContainer" class="canvas-container">
+          <canvas id="lifeCanvas"></canvas>
+
+          <!-- 左上ステータスバッジ -->
+          <div class="stage-badge" id="stageBadge">
+            <span id="coordText">座標: (—, —)</span>
+            <span class="sep">|</span>
+            <span id="toolHintText">左ドラッグ: 生セルを描く / 右ドラッグ: 死セルにする</span>
+          </div>
+
+          <!-- 右上ビュー操作 -->
+          <div class="view-controls" aria-label="表示切替">
+            <button id="zoomOutBtn" type="button" class="mini-btn" title="縮小">－</button>
+            <button id="zoomFitBtn" type="button" class="mini-btn" title="画面にフィット">FIT</button>
+            <button id="zoomInBtn" type="button" class="mini-btn" title="拡大">＋</button>
+            <button id="gridToggleBtn" type="button" class="mini-btn active" title="グリッド線 ON/OFF (G)">＃格子</button>
+            <button id="trailToggleBtn" type="button" class="mini-btn active" title="死滅セルの残像表示 ON/OFF">✨残像</button>
+          </div>
+
+          <!-- 下部フローティング再生ドック -->
+          <div class="transport-bar" role="toolbar" aria-label="再生コントロール">
+            <button id="playBtn" type="button" class="ctrl-btn primary" title="再生 / 一時停止 (Space)">
+              ▶ <span>再生</span>
+            </button>
+            <button id="stepBtn" type="button" class="ctrl-btn" title="1世代だけ進める (N / →)">
+              ⏭ <span>+1世代</span>
+            </button>
+            <button id="rewindBtn" type="button" class="ctrl-btn" title="再生前の初期配置に戻す (T)" disabled>
+              ⏮ <span>初期配置</span>
+            </button>
+            <div class="bar-divider"></div>
+            <button id="randomBtn" type="button" class="ctrl-btn" title="ランダム配置 (R)">
+              🎲 <span>ランダム</span>
+            </button>
+            <button id="undoBtn" type="button" class="ctrl-btn" title="1つ戻す (Ctrl+Z)" disabled>
+              ↩ <span>戻す</span>
+            </button>
+            <button id="clearBtn" type="button" class="ctrl-btn danger" title="盤面を全消去 (C)">
+              🧹 <span>全消去</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右サイド（スマホでは下部）コントロールパネル -->
+      <aside class="side-dock" aria-label="詳細設定とパターン図鑑">
+        <!-- 1. ツール & スピード -->
+        <section class="panel-card">
+          <div class="card-head">
+            <h2>1. 描画ツール &amp; 速度</h2>
+            <span id="fpsBadge" class="pill-badge">停止中</span>
+          </div>
+
+          <div class="tool-grid" role="group" aria-label="操作モード選択">
+            <button type="button" class="tool-btn active" data-tool="draw" title="クリック/ドラッグで生セルを配置 (0)">
+              ✏️ 生を描く
+            </button>
+            <button type="button" class="tool-btn" data-tool="erase" title="クリック/ドラッグで死セルにする">
+              🧽 死にする
+            </button>
+            <button type="button" class="tool-btn" data-tool="pan" title="ドラッグで盤面を移動">
+              ✋ 視点移動
+            </button>
+          </div>
+
+          <div class="brush-row" id="brushRow">
+            <span class="row-label">ブラシ太さ</span>
+            <div class="seg-group" id="brushSizeGroup">
+              <button type="button" class="seg-btn active" data-brush="1">1px</button>
+              <button type="button" class="seg-btn" data-brush="3">3×3</button>
+              <button type="button" class="seg-btn" data-brush="spray">スプレー</button>
+            </div>
+          </div>
+
+          <!-- スタンプ選択中バナー -->
+          <div id="stampBanner" class="stamp-banner hidden">
+            <div class="stamp-info">
+              <strong id="stampName">📌 グライダー</strong>
+              <span>盤面をクリックしてスタンプ配置</span>
+            </div>
+            <div class="stamp-actions">
+              <button id="rotateStampBtn" type="button" class="mini-action-btn" title="90°回転 (E)">↻ 回転</button>
+              <button id="flipStampBtn" type="button" class="mini-action-btn" title="左右反転">⇄ 反転</button>
+              <button id="cancelStampBtn" type="button" class="mini-action-btn ghost" title="手描きペンに戻る (0 / Esc)">✕ 解除</button>
+            </div>
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-head">
+              <label for="speedSlider">進化スピード</label>
+              <strong id="speedValue">18 世代/秒</strong>
+            </div>
+            <input id="speedSlider" type="range" min="1" max="60" value="18" />
+            <div class="quick-Row">
+              <button type="button" class="chip-btn" data-speed="4">ゆっくり 4x</button>
+              <button type="button" class="chip-btn active" data-speed="18">標準 18x</button>
+              <button type="button" class="chip-btn" data-speed="35">高速 35x</button>
+              <button type="button" class="chip-btn" data-speed="60">最速 60x</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 個体数リアルタイムグラフ -->
+        <section class="panel-card">
+          <div class="card-head">
+            <h2>2. 生セル数の推移</h2>
+            <span id="densityBadge" class="pill-badge">密度 0.0%</span>
+          </div>
+          <canvas id="sparkCanvas" class="spark-canvas" width="320" height="64"></canvas>
+        </section>
+
+        <!-- 3. 有名パターン図鑑 -->
+        <section class="panel-card">
+          <div class="card-head">
+            <h2>3. 有名パターン図鑑</h2>
+            <span class="sub-hint">カードでスタンプ /「中央」で即配置</span>
+          </div>
+          <div id="patternGrid" class="pattern-grid"></div>
+        </section>
+
+        <!-- 4. 世界設定・ルール・テーマ -->
+        <section class="panel-card">
+          <div class="card-head">
+            <h2>4. 世界の法則 &amp; ビジュアル</h2>
+          </div>
+
+          <div class="field-row">
+            <label for="themeSelect">ピクセル配色テーマ</label>
+            <select id="themeSelect" class="select-input">
+              <option value="classic">⬛ クラシック白黒（黒＝死 / 白＝生）</option>
+              <option value="bio">🧬 バイオ世代カラー（誕生→長寿で色変化）</option>
+              <option value="emerald">📟 レトロ緑CRT（蛍光グリーン端末）</option>
+              <option value="paper">📓 方眼ノート（白紙×インクピクセル）</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <label for="sizeSelect">盤面ピクセル解像度</label>
+            <select id="sizeSelect" class="select-input">
+              <option value="72x48">72 × 48（大粒ピクセル・観察向き）</option>
+              <option value="120x80" selected>120 × 80（標準バランス）</option>
+              <option value="180x120">180 × 120（広域フィールド）</option>
+              <option value="250x166">250 × 166（超高密度ミクロ）</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <span class="row-label">画面端の境界ルール (B)</span>
+            <div class="seg-group" id="boundaryGroup">
+              <button type="button" class="seg-btn active" data-wrap="true" title="上下・左右の端が反対側と繋がるトーラス空間">
+                🔄 ループ (WRAP)
+              </button>
+              <button type="button" class="seg-btn" data-wrap="false" title="画面の外側をすべて死セルの壁として扱う">
+                🧱 壁 (WALL)
+              </button>
+            </div>
+          </div>
+
+          <div class="slider-block compact">
+            <div class="slider-head">
+              <label for="densitySlider">ランダム生成時の初期生密度</label>
+              <strong id="densityValue">24%</strong>
+            </div>
+            <input id="densitySlider" type="range" min="8" max="55" value="24" />
+          </div>
+
+          <div class="field-row">
+            <label for="ruleSelect">生命ルール・プリセット</label>
+            <select id="ruleSelect" class="select-input"></select>
+            <p id="ruleDesc" class="rule-desc"></p>
+          </div>
+
+          <div class="rule-matrix">
+            <div class="matrix-row">
+              <span class="matrix-label" title="死セルの周囲に何個の生セルがあれば次世代で誕生するか">誕生 B</span>
+              <div id="birthBits" class="bit-group"></div>
+            </div>
+            <div class="matrix-row">
+              <span class="matrix-label" title="生セルの周囲に何個の生セルがあれば次世代も生き残るか">生存 S</span>
+              <div id="surviveBits" class="bit-group"></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ルール・操作ガイドモーダル -->
+  <div id="helpModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="helpTitle">コンウェイのライフゲーム（Game of Life）とは？</h2>
+        <button id="closeHelpBtn" type="button" class="icon-close" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="lead-text">
+          1970年に数学者ジョン・ホートン・コンウェイが考案した、<strong>「生のセル」</strong>と<strong>「死のセル」</strong>の2状態だけで生命の誕生・進化・淘汰をシミュレートするセル・オートマトンです。
+        </p>
+
+        <div class="rule-cards">
+          <div class="r-card birth">
+            <h3>🌱 誕生（Birth: 3）</h3>
+            <p><strong>死んでいるセル</strong>の周囲8マスにちょうど <strong>3個</strong> の生セルがあると、次の世代で新しい命が誕生します。</p>
+          </div>
+          <div class="r-card survive">
+            <h3>✨ 生存（Survive: 2, 3）</h3>
+            <p><strong>生きているセル</strong>の周囲8マスに <strong>2個または3個</strong> の生セルがあれば、次の世代も生き残ります。</p>
+          </div>
+          <div class="r-card death">
+            <h3>💀 過疎（0〜1個）</h3>
+            <p>生きているセルの周囲の生セルが <strong>1個以下</strong> だと、孤立により次の世代で死滅します。</p>
+          </div>
+          <div class="r-card death">
+            <h3>🔥 過密（4個以上）</h3>
+            <p>生きているセルの周囲の生セルが <strong>4個以上</strong> だと、過密により次の世代で死滅します。</p>
+          </div>
+        </div>
+
+        <h3 class="sub-title">キーボードショートカット（PC）</h3>
+        <div class="shortcut-grid">
+          <div><kbd>Space</kbd> 再生 / 一時停止</div>
+          <div><kbd>N</kbd> / <kbd>→</kbd> 1世代進める</div>
+          <div><kbd>T</kbd> 再生前の初期配置に戻す</div>
+          <div><kbd>R</kbd> ランダム配置</div>
+          <div><kbd>C</kbd> 全消去</div>
+          <div><kbd>G</kbd> グリッド線 ON/OFF</div>
+          <div><kbd>B</kbd> 画面端ループ / 壁 切替</div>
+          <div><kbd>1</kbd>〜<kbd>9</kbd> 有名パターン選択</div>
+          <div><kbd>E</kbd> スタンプを90°回転</div>
+          <div><kbd>0</kbd> / <kbd>Esc</kbd> 手描きペンに戻る</div>
+          <div><kbd>↑</kbd> / <kbd>↓</kbd> 速度変更</div>
+          <div><kbd>Ctrl/⌘ + Z</kbd> 描画を1つ戻す</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./patterns.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
